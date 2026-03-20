@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Fields: uid, email, displayName, points, streak, lastLogin, referralCode, referredBy, isPremium, role, createdAt
+    //
+    // Collection: markets
+    // Fields: question, description, category, resolutionDate, status, outcome, totalYesPoints, totalNoPoints, totalYesVotes, totalNoVotes, imageUrl, createdAt
+    //
+    // Collection: predictions
+    // Fields: userId, marketId, outcome, points, timestamp
+    //
+    // Collection: social_actions
+    // Fields: fromUserId, toUserId, marketId, type, content, timestamp
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+         (request.auth.token.email == "dipoweldell@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUser(data) {
+      return data.uid is string &&
+             data.email is string &&
+             data.points is number &&
+             data.streak is number &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidPrediction(data) {
+      return data.userId == request.auth.uid &&
+             data.marketId is string &&
+             data.outcome in ['YES', 'NO'] &&
+             data.points is number && data.points > 0;
+    }
+
+    function isValidSocialAction(data) {
+      return data.fromUserId == request.auth.uid &&
+             data.type in ['like', 'follow', 'comment'] &&
+             data.timestamp is string;
+    }
+
+    // User Rules
+    match /users/{userId} {
+      // Strictly limit read access to owner/admin to protect PII (email, referralCode)
+      allow read: if isOwner(userId) || isAdmin();
+      
+      allow create: if isOwner(userId) && 
+        isValidUser(request.resource.data) &&
+        request.resource.data.points >= 0 &&
+        request.resource.data.role == 'user'; // Users can't create themselves as admin
+        
+      allow update: if isAdmin() || (isOwner(userId) && 
+        isValidUser(request.resource.data) &&
+        request.resource.data.role == resource.data.role && // Can't change role
+        request.resource.data.email == resource.data.email); // Can't change email
+    }
+
+    // Market Rules
+    match /markets/{marketId} {
+      allow read: if true; // Publicly readable
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isAuthenticated() && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['totalYesPoints', 'totalNoPoints', 'totalYesVotes', 'totalNoVotes']));
+    }
+
+    // Prediction Rules
+    match /predictions/{predictionId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && isValidPrediction(request.resource.data);
+    }
+
+    // Social Action Rules
+    match /social_actions/{actionId} {
+      allow read: if isAuthenticated(); // Social feed is public to logged in users
+      allow create: if isAuthenticated() && isValidSocialAction(request.resource.data);
+    }
+
+    // Public Profile Rules (for rankings)
+    match /public_profiles/{profileId} {
+      allow read: if true;
+      allow write: if isOwner(profileId);
+    }
+  }
+}

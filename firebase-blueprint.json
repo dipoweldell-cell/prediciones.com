@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account with points, streaks, and social data.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "points": { "type": "number", "description": "User's current points balance." },
+        "streak": { "type": "number", "description": "Current daily login streak." },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "points", "streak"]
+    },
+    "Market": {
+      "title": "Prediction Event",
+      "description": "A social prediction event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "question": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["Sports", "Entertainment", "Trends", "Economy"] },
+        "resolutionDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "resolved", "cancelled"] },
+        "outcome": { "type": "string", "enum": ["YES", "NO", "null"] },
+        "totalYesPoints": { "type": "number" },
+        "totalNoPoints": { "type": "number" },
+        "totalYesVotes": { "type": "number" },
+        "totalNoVotes": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["question", "category", "resolutionDate", "status"]
+    },
+    "Prediction": {
+      "title": "User Prediction",
+      "description": "Points placed by a user on a specific outcome.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "marketId": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["YES", "NO"] },
+        "points": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "marketId", "outcome", "points"]
+    },
+    "SocialAction": {
+      "title": "Social Interaction",
+      "description": "Likes, follows, or comments.",
+      "type": "object",
+      "properties": {
+        "fromUserId": { "type": "string" },
+        "toUserId": { "type": "string" },
+        "marketId": { "type": "string" },
+        "type": { "type": "string", "enum": ["like", "follow", "comment"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUserId", "type", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "/markets/{marketId}": {
+      "schema": "Market",
+      "description": "Prediction events."
+    },
+    "/predictions/{predictionId}": {
+      "schema": "Prediction",
+      "description": "User point placements."
+    },
+    "/social_actions/{actionId}": {
+      "schema": "SocialAction",
+      "description": "Social interactions feed."
+    }
+  }
+}
